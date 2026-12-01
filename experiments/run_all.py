@@ -1,7 +1,7 @@
-"""Regenerate every CSV and figure in results/ with one command.
+"""Rerun every experiment and regenerate results/.
 
     python experiments/run_all.py           # full run
-    python experiments/run_all.py --quick   # smaller run, a few seconds
+    python experiments/run_all.py --quick   # smaller, quicker run
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ import argparse
 import time
 from pathlib import Path
 
-# `common` must be imported first: it puts the repo root on sys.path.
+# import common first (sets up sys.path)
 from common import DEFAULT_OUT
 
 import accuracy_vs_noise
@@ -27,7 +27,7 @@ EXPERIMENTS = [
 
 
 def main() -> None:
-    """Run all experiments in order and report timing."""
+    """Run everything in order and print timings."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--quick", action="store_true", help="fewer incidents and samples")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output directory")

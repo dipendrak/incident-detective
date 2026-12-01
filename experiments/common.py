@@ -1,8 +1,7 @@
-"""Shared helpers for the experiment scripts.
+"""Shared stuff for the experiment scripts.
 
-Every experiment script imports this module first. Importing it puts the repo
-root on sys.path (so `import diagnose` works when a script is run directly)
-and switches matplotlib to a non-interactive backend that just writes files.
+Import this first in every script: it adds the repo root to sys.path (so
+`import diagnose` works) and sets matplotlib to just write files.
 """
 
 from __future__ import annotations
@@ -31,7 +30,7 @@ from diagnose.model import Params  # noqa: E402
 from diagnose.sampling import likelihood_weighting  # noqa: E402
 
 DEFAULT_OUT = ROOT / "results"
-SEED = 560  # base seed for every experiment
+SEED = 560  # base seed for everything
 
 METHODS = ["exact", "likelihood weighting", "most upstream", "most alarmed descendants", "random"]
 COLORS = {
@@ -44,7 +43,7 @@ COLORS = {
 
 
 def setup_style() -> None:
-    """Readable, quiet matplotlib defaults for all figures."""
+    """Plot style for the results/ figures."""
     plt.rcParams.update(
         {
             "font.size": 11,
@@ -66,10 +65,7 @@ def setup_style() -> None:
 def rank_all_methods(
     graph: Graph, params: Params, alarms: np.ndarray, n_samples: int, rng: np.random.Generator
 ) -> dict[str, list[int]]:
-    """Run every method on one incident and return each one's ranking of suspects.
-
-    A ranking is a list of service indices, most suspicious first.
-    """
+    """Run all five methods on one incident. Rankings are most suspicious first."""
     post = exact_posterior(graph, params, alarms)
     lw = likelihood_weighting(graph, params, alarms, n_samples, rng)
     return {
@@ -82,7 +78,7 @@ def rank_all_methods(
 
 
 def write_csv(path: Path, rows: list[dict]) -> None:
-    """Write a list of dicts to CSV with the keys of the first row as header."""
+    """Write a list of dicts to a CSV."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", newline="") as fh:
         writer = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
@@ -91,7 +87,7 @@ def write_csv(path: Path, rows: list[dict]) -> None:
 
 
 def cli(run: Callable[[Path, bool], object], doc: str | None) -> None:
-    """Command-line entry point shared by the experiment scripts (--quick, --out)."""
+    """Shared --quick / --out command line for the experiment scripts."""
     ap = argparse.ArgumentParser(description=doc)
     ap.add_argument("--quick", action="store_true", help="fewer incidents and samples")
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT, help="output directory")

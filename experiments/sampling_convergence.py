@@ -1,15 +1,14 @@
-"""Experiment 2: how fast likelihood weighting converges to the exact posterior.
+"""Experiment 2: how fast likelihood weighting converges to the exact answer.
 
-For each sample budget we report the total variation distance to the exact
-posterior and how often the top suspect agrees with exact, averaged over
-simulated incidents at N = 12 with default noise.
+For each number of samples we measure TV distance to the exact posterior and
+how often the top suspect matches exact (N = 12, default noise).
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-# `common` must be imported first: it puts the repo root on sys.path.
+# import common first (sets up sys.path)
 from common import COLORS, DEFAULT_OUT, SEED, cli, setup_style, write_csv
 
 import matplotlib.pyplot as plt
@@ -27,13 +26,12 @@ SAMPLE_SIZES = [100, 300, 1000, 3000, 10000, 30000, 100000]
 
 
 def run(out_dir: Path = DEFAULT_OUT, quick: bool = False) -> list[dict]:
-    """Compare LW to exact over a range of sample sizes; write CSV and figure."""
+    """Compare LW to exact for each sample size and save the CSV and figure."""
     n_incidents = 40 if quick else 200
     sizes = SAMPLE_SIZES[:5] if quick else SAMPLE_SIZES
     params = Params()
 
-    # Simulate the incidents and their exact posteriors once, then reuse them
-    # for every sample budget.
+    # exact posteriors only need computing once
     incidents = []
     for k in range(n_incidents):
         graph = generate_graph(N, seed=SEED + k)
@@ -64,7 +62,7 @@ def run(out_dir: Path = DEFAULT_OUT, quick: bool = False) -> list[dict]:
 
 
 def plot(rows: list[dict], path: Path, n_incidents: int) -> None:
-    """TV distance and top-1 agreement vs number of samples, log x-axis."""
+    """TV distance and top-1 agreement vs number of samples."""
     setup_style()
     color = COLORS["likelihood weighting"]
     x = [r["n_samples"] for r in rows]

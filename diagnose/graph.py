@@ -1,8 +1,8 @@
 """Random service dependency graphs.
 
-Services are numbered 0..N-1 in topological order. An edge j -> i means
-service i depends on service j, so a failure of j can flow to i. Every
-parent of i has a smaller index than i.
+Services are numbered 0..N-1 in topological order. An edge j -> i means i
+depends on j (so a failure in j can spread to i), and parents always have a
+smaller index than their children.
 """
 
 from __future__ import annotations
@@ -14,21 +14,20 @@ import numpy as np
 
 @dataclass(frozen=True)
 class Graph:
-    """A directed acyclic graph stored as a parent list per node."""
+    """DAG stored as a tuple of parents for each node."""
 
     parents: tuple[tuple[int, ...], ...]
 
     @property
     def n(self) -> int:
-        """Number of services."""
         return len(self.parents)
 
     def names(self) -> list[str]:
-        """Display names for the services."""
+        """Labels used in the demo (S0, S1, ...)."""
         return [f"S{i}" for i in range(self.n)]
 
     def children(self) -> list[list[int]]:
-        """Child list per node (the services that depend on it)."""
+        """For each node, the services that depend on it."""
         kids: list[list[int]] = [[] for _ in range(self.n)]
         for i, ps in enumerate(self.parents):
             for j in ps:
@@ -36,10 +35,10 @@ class Graph:
         return kids
 
     def descendants(self) -> list[set[int]]:
-        """Set of all downstream services for each node."""
+        """For each node, everything downstream of it."""
         kids = self.children()
         desc: list[set[int]] = [set() for _ in range(self.n)]
-        # Reverse topological order: children are finished before parents.
+        # go bottom-up so each child is done before its parents
         for i in reversed(range(self.n)):
             for c in kids[i]:
                 desc[i].add(c)
@@ -47,7 +46,7 @@ class Graph:
         return desc
 
     def parent_matrix(self) -> np.ndarray:
-        """Adjacency matrix M with M[j, i] = 1 when j is a parent of i."""
+        """M[j, i] = 1 if j is a parent of i."""
         m = np.zeros((self.n, self.n), dtype=np.int32)
         for i, ps in enumerate(self.parents):
             for j in ps:
@@ -55,7 +54,7 @@ class Graph:
         return m
 
     def layers(self) -> list[int]:
-        """Depth of each node: 0 for sources, else 1 + max parent depth."""
+        """Depth of each node (0 for sources). Used for the demo layout."""
         depth = [0] * self.n
         for i, ps in enumerate(self.parents):
             if ps:
@@ -64,10 +63,10 @@ class Graph:
 
 
 def generate_graph(n: int, seed: int, max_parents: int = 3) -> Graph:
-    """Generate a random DAG where each node has 0 to max_parents parents.
+    """Random DAG where each node gets 0 to max_parents parents.
 
-    Node i picks its parents uniformly from the nodes before it, so the
-    numbering is already a topological order.
+    Node i only picks parents from nodes before it, so the numbering is
+    already a topological order.
     """
     rng = np.random.default_rng(seed)
     parents: list[tuple[int, ...]] = []
@@ -79,5 +78,5 @@ def generate_graph(n: int, seed: int, max_parents: int = 3) -> Graph:
 
 
 def chain_graph(n: int) -> Graph:
-    """A simple chain 0 -> 1 -> ... -> n-1 (used in tests)."""
+    """Chain 0 -> 1 -> ... -> n-1, only used in the tests."""
     return Graph(parents=tuple(() if i == 0 else (i - 1,) for i in range(n)))

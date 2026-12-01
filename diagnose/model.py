@@ -1,12 +1,11 @@
-"""The Bayesian network: parameters, conditional probabilities, forward sampling.
+"""The Bayesian network itself: parameters, CPTs and forward sampling.
 
-Variables:
-    R    root cause, uniform over the N services (single fault).
-    F_i  failure of service i. F_R = 1. For i != R the failure follows a
+    R    root cause, uniform over the N services (one fault at a time)
+    F_i  whether service i failed. F_R = 1, and for everything else it's a
          noisy-OR over failed parents plus a small leak:
          P(F_i = 1 | parents) = 1 - (1 - leak) * (1 - p_prop) ** (#failed parents)
-    A_i  alarm on service i. P(A_i = 1 | F_i = 1) = 1 - fn_rate,
-         P(A_i = 1 | F_i = 0) = fp_rate.
+    A_i  alarm on service i: P(A_i = 1 | F_i = 1) = 1 - fn_rate,
+         P(A_i = 1 | F_i = 0) = fp_rate
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ from diagnose.graph import Graph
 
 @dataclass(frozen=True)
 class Params:
-    """Model parameters. Defaults match the project specification."""
+    """Model parameters (defaults are the ones used in the paper)."""
 
     p_prop: float = 0.7
     leak: float = 0.01
@@ -29,28 +28,25 @@ class Params:
 
 
 def fail_prob(n_failed_parents: np.ndarray, params: Params) -> np.ndarray:
-    """Chance that a non-root service fails, given how many of its parents failed.
+    """Noisy-OR: chance a non-root service fails given k failed parents.
 
-    Each failed parent gets an independent chance p_prop to knock the service
-    over, and the leak is a small chance it fails on its own. The service
-    stays healthy only if every one of those chances misses.
+    Each failed parent independently takes it down with prob p_prop, and the
+    leak covers it failing on its own.
     """
     return 1.0 - (1.0 - params.leak) * (1.0 - params.p_prop) ** n_failed_parents
 
 
 def safe_log(x: np.ndarray) -> np.ndarray:
-    """Elementwise log that maps 0 to -inf without warnings."""
+    """np.log but log(0) = -inf without the warning."""
     with np.errstate(divide="ignore"):
         return np.log(x)
 
 
 def log_alarm_likelihood(failures: np.ndarray, alarms: np.ndarray, params: Params) -> np.ndarray:
-    """How well each failure pattern explains the observed alarms, as log P(A | F).
+    """log P(A | F) for each row of `failures` (shape (S, N)).
 
-    `failures` has one failure pattern per row (shape (S, N)). For every row we
-    ask: if exactly these services were down, how likely is the alarm pattern
-    we actually saw? Alarms are independent given the failures, so the log
-    likelihood is a sum of one term per service.
+    Alarms are independent given the failures, so this is just a sum of one
+    term per service.
     """
     f = failures.astype(bool)
     a = alarms.astype(bool)[None, :]
@@ -60,16 +56,10 @@ def log_alarm_likelihood(failures: np.ndarray, alarms: np.ndarray, params: Param
 
 
 def sample_failures(graph: Graph, params: Params, roots: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-    """Simulate how failures spread, for a whole batch of root causes at once.
+    """Simulate the failure cascade for a batch of roots (shape (S,)).
 
-    We walk the services in topological order, so every parent is decided
-    before its children. A service fails if it is the root, or if the
-    noisy-OR coin flip (driven by its failed parents) comes up "fail".
-
-    Args:
-        roots: integer array of shape (S,), the root cause of each sample.
-    Returns:
-        Boolean array of shape (S, N).
+    Goes through services in topological order so parents are always decided
+    first. Returns a (S, N) bool array of who failed.
     """
     s = len(roots)
     f = np.zeros((s, graph.n), dtype=bool)
@@ -82,6 +72,6 @@ def sample_failures(graph: Graph, params: Params, roots: np.ndarray, rng: np.ran
 
 
 def sample_alarms(failures: np.ndarray, params: Params, rng: np.random.Generator) -> np.ndarray:
-    """Draw noisy alarms: failed services usually alarm, healthy ones rarely do."""
+    """Noisy alarms: failed services usually alarm, healthy ones sometimes do."""
     p_alarm = np.where(failures, 1.0 - params.fn_rate, params.fp_rate)
     return rng.random(failures.shape) < p_alarm

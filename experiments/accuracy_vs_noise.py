@@ -1,16 +1,15 @@
-"""Experiment 1: top-1 and top-3 accuracy of every method as alarm noise grows.
+"""Experiment 1: accuracy of every method as the alarms get noisier.
 
-Two sweeps at N = 12: the false-positive rate (fn fixed at 0.1) and the
-false-negative rate (fp fixed at 0.05). Incident k uses graph seed SEED + k
-and the same random stream in every setting, so settings are compared on
-the same graphs.
+Two sweeps at N = 12: false-positive rate (fn = 0.1) and false-negative rate
+(fp = 0.05). Incident k always uses graph seed SEED + k, so every setting is
+tested on the same graphs.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-# `common` must be imported first: it puts the repo root on sys.path.
+# import common first (sets up sys.path)
 from common import COLORS, DEFAULT_OUT, METHODS, SEED, cli, rank_all_methods, setup_style, write_csv
 
 import matplotlib.pyplot as plt
@@ -27,10 +26,10 @@ FN_VALUES = [0.0, 0.1, 0.2, 0.3, 0.4]
 
 
 def evaluate(params: Params, n_incidents: int, n_samples: int) -> dict[str, dict[str, int]]:
-    """Count top-1 and top-3 hits per method over n_incidents simulated incidents."""
+    """Count top-1 and top-3 hits for each method."""
     hits = {m: {"top1": 0, "top3": 0} for m in METHODS}
     for k in range(n_incidents):
-        # Same graph and random stream for incident k in every noise setting.
+        # same graph + rng for incident k in every setting
         graph = generate_graph(N, seed=SEED + k)
         rng = np.random.default_rng(SEED + k)
         inc = simulate_incident(graph, params, rng)
@@ -41,10 +40,10 @@ def evaluate(params: Params, n_incidents: int, n_samples: int) -> dict[str, dict
 
 
 def run(out_dir: Path = DEFAULT_OUT, quick: bool = False) -> list[dict]:
-    """Run both sweeps, write CSV and figure, return the rows."""
+    """Run both sweeps and save the CSV and figure."""
     n_incidents = 60 if quick else 300
     n_samples = 1000 if quick else 5000
-    # Each setting is (which sweep, fp rate, fn rate).
+    # (sweep, fp, fn)
     settings = [("fp", fp, 0.1) for fp in FP_VALUES] + [("fn", 0.05, fn) for fn in FN_VALUES]
 
     rows: list[dict] = []
@@ -65,7 +64,7 @@ def run(out_dir: Path = DEFAULT_OUT, quick: bool = False) -> list[dict]:
 
 
 def plot(rows: list[dict], path: Path, n_incidents: int) -> None:
-    """Two by two grid: rows are top-1 and top-3, columns are the two sweeps."""
+    """2x2 grid: top-1/top-3 by fp/fn sweep."""
     setup_style()
     fig, axes = plt.subplots(2, 2, figsize=(11, 8), sharey="row")
     for col, (sweep, xkey, xlabel) in enumerate(

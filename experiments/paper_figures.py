@@ -1,7 +1,7 @@
-"""Redraw the results as compact figures sized for the 4-page paper.
+"""Make the smaller PDF figures used in the paper.
 
-Reads the CSVs that run_all.py writes to results/ (it does not rerun any
-experiment) and saves PDF figures to paper/figures/.
+Just reads the CSVs in results/ (doesn't rerun anything) and writes to
+paper/figures/.
 
     python experiments/paper_figures.py
 """
@@ -12,13 +12,13 @@ import argparse
 import csv
 from pathlib import Path
 
-# `common` must be imported first: it puts the repo root on sys.path.
+# import common first (sets up sys.path)
 from common import COLORS, DEFAULT_OUT, METHODS, ROOT
 
 import matplotlib.pyplot as plt
 from matplotlib.ticker import FormatStrFormatter, NullFormatter
 
-TEXT_WIDTH = 5.5  # inches, the NeurIPS text width
+TEXT_WIDTH = 5.5  # NeurIPS text width in inches
 LABELS = {
     "exact": "Exact inference",
     "likelihood weighting": "Likelihood weighting",
@@ -29,7 +29,7 @@ LABELS = {
 
 
 def paper_style() -> None:
-    """Small serif fonts so the figures match the Times text of the paper."""
+    """Small serif fonts to match the paper text."""
     plt.rcParams.update({
         "font.family": "serif",
         "font.serif": ["Times New Roman", "Times", "Nimbus Roman", "DejaVu Serif"],
@@ -55,7 +55,7 @@ def paper_style() -> None:
 
 
 def read_csv(path: Path) -> list[dict]:
-    """Load a CSV, turning every numeric field into a float."""
+    """Read a CSV and convert numeric fields to float."""
     rows = []
     with open(path) as fh:
         for row in csv.DictReader(fh):
@@ -69,7 +69,7 @@ def read_csv(path: Path) -> list[dict]:
 
 
 def accuracy_figure(res: Path, out: Path) -> None:
-    """Top-1 accuracy of every method as false and missed alarms increase."""
+    """Figure 1: top-1 accuracy vs noise."""
     rows = read_csv(res / "accuracy_vs_noise.csv")
     fig, axes = plt.subplots(1, 2, figsize=(TEXT_WIDTH, 1.85), sharey=True)
     panels = [("fp", "fp_rate", "False-alarm rate (missed-alarm rate 0.1)"),
@@ -93,7 +93,7 @@ def accuracy_figure(res: Path, out: Path) -> None:
 
 
 def cost_figure(res: Path, out: Path) -> None:
-    """Left: sampling error vs number of samples. Right: run time vs graph size."""
+    """Figure 2: LW error vs samples (left), run time vs N (right)."""
     conv = read_csv(res / "sampling_convergence.csv")
     scale = read_csv(res / "scaling.csv")
     color = COLORS["likelihood weighting"]
@@ -129,7 +129,7 @@ def cost_figure(res: Path, out: Path) -> None:
 
 
 def failure_figure(res: Path, out: Path) -> None:
-    """Effective sample size and posterior error, grouped by number of alarms."""
+    """Figure 3: ESS and posterior error vs number of alarms."""
     rows = read_csv(res / "failure_case.csv")
     settings = list(dict.fromkeys(r["setting"] for r in rows))
     colors = [COLORS["exact"], COLORS["likelihood weighting"]]
@@ -137,7 +137,7 @@ def failure_figure(res: Path, out: Path) -> None:
     for name, color in zip(settings, colors):
         sel = [r for r in rows if r["setting"] == name]
         x = [r["alarms"] for r in sel]
-        label = name.replace(" noise", "").capitalize()  # e.g. "Default (fp 0.05, fn 0.1)"
+        label = name.replace(" noise", "").capitalize()  # "Default (fp 0.05, fn 0.1)"
         ax1.plot(x, [r["median_ess"] for r in sel], marker="o", color=color, label=label)
         ax2.plot(x, [r["mean_tv"] for r in sel], marker="o", color=color, label=label)
     ax1.set_yscale("log")
@@ -157,7 +157,7 @@ def failure_figure(res: Path, out: Path) -> None:
 
 
 def main() -> None:
-    """Draw all paper figures from the CSVs in results/."""
+    """Draw all three paper figures."""
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--results", type=Path, default=DEFAULT_OUT, help="folder with the experiment CSVs")
     ap.add_argument("--out", type=Path, default=ROOT / "paper" / "figures", help="where to save the PDFs")

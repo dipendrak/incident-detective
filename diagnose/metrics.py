@@ -1,4 +1,4 @@
-"""Scoring helpers: rankings, top-k hits, distances, confidence intervals."""
+"""Scoring helpers: rankings, top-k, TV distance and confidence intervals."""
 
 from __future__ import annotations
 
@@ -6,28 +6,23 @@ import numpy as np
 
 
 def ranking_from_scores(scores: np.ndarray) -> list[int]:
-    """Services sorted by descending score. Ties go to the lower index."""
+    """Sort services by score, highest first (ties go to lower index)."""
     return [int(i) for i in np.argsort(-np.asarray(scores), kind="stable")]
 
 
 def top_k_hit(ranking: list[int], true_root: int, k: int) -> bool:
-    """True when the true root is among the first k suspects."""
+    """Is the true root in the top k?"""
     return true_root in ranking[:k]
 
 
 def total_variation(p: np.ndarray, q: np.ndarray) -> float:
-    """Total variation distance: half the summed gap between two distributions.
-
-    0 means identical, 1 means they share no probability mass at all.
-    """
+    """Total variation distance between two distributions (0 = same, 1 = disjoint)."""
     return 0.5 * float(np.abs(np.asarray(p) - np.asarray(q)).sum())
 
 
 def wilson_ci(successes: int, trials: int, z: float = 1.96) -> tuple[float, float]:
-    """95 percent Wilson score interval for an accuracy (successes / trials).
-
-    Better behaved than the plain normal interval when accuracy is near 0 or 1.
-    """
+    """95% Wilson interval for an accuracy. Behaves better than the normal
+    interval when accuracy is close to 0 or 1."""
     if trials == 0:
         return 0.0, 1.0
     phat = successes / trials
@@ -38,7 +33,7 @@ def wilson_ci(successes: int, trials: int, z: float = 1.96) -> tuple[float, floa
 
 
 def mean_ci(values: np.ndarray, z: float = 1.96) -> tuple[float, float, float]:
-    """Mean and normal-approximation 95 percent interval: (mean, low, high)."""
+    """Mean with a normal-approx 95% interval, returned as (mean, lo, hi)."""
     v = np.asarray(values, dtype=float)
     m = float(v.mean())
     half = z * float(v.std(ddof=1)) / np.sqrt(len(v)) if len(v) > 1 else 0.0

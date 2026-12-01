@@ -14,9 +14,8 @@
 \usepackage{microtype}
 \usepackage{xcolor}
 
-% The [final] option prints a NeurIPS conference notice in the footer.
-% This is a course report, so the footer names the course instead.
-% Margins, fonts and spacing are left exactly as the style file sets them.
+% [final] puts a NeurIPS notice in the footer, so we swap it for the course
+% name. Nothing else about the style (margins, fonts, spacing) is changed.
 \makeatletter
 \renewcommand{\@noticestring}{COMP 560 Final Project, Fall 2026.}
 \makeatother
@@ -140,8 +139,8 @@ Since the prior on $R$ is uniform, it cancels and
   \prod_{i} P(a_i \mid f_i).
 \end{equation}
 We enumerate all $2^N$ failure vectors as the rows of a matrix and compute the
-sum in log space using NumPy. This is deliberately brute force, so that the
-$2^N$ cost is easy to see.
+sum in log space using NumPy. We kept this brute force on purpose so the $2^N$
+cost is easy to see.
 
 \paragraph{Likelihood weighting.}
 A sample draws $R$ uniformly, runs the cascade forward from the prior, and is

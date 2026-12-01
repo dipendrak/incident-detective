@@ -1,4 +1,4 @@
-"""Incident simulator used by every experiment and by the demo."""
+"""Simulates incidents for the experiments and the demo."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from diagnose.model import Params, sample_alarms, sample_failures
 
 @dataclass
 class Incident:
-    """One simulated incident: the true root, the failures, and the alarms."""
+    """One incident: the true root, who failed, and which alarms fired."""
 
     root: int
     failures: np.ndarray
@@ -25,12 +25,8 @@ def simulate_incident(
     rng: np.random.Generator,
     root: int | None = None,
 ) -> Incident:
-    """Create one fake outage: break a service, let the failure spread, raise alarms.
-
-    The root is random unless `root` is given. Only `alarms` would be visible
-    to an operator; `root` and `failures` are the hidden ground truth we
-    score against.
-    """
+    """Break a service (random unless `root` is given), spread the failure,
+    and draw alarms. The methods only get to see `alarms`."""
     if root is None:
         root = int(rng.integers(0, graph.n))
     failures = sample_failures(graph, params, np.array([root]), rng)

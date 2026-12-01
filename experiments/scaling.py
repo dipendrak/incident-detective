@@ -1,8 +1,8 @@
-"""Experiment 3: run time and accuracy of exact vs likelihood weighting as N grows.
+"""Experiment 3: run time and accuracy of exact vs LW as N grows.
 
-Exact inference is stopped at the first graph size where its mean time per
-incident (measured on a few probe incidents) exceeds TIME_LIMIT_S. The probe
-time is still recorded so the figure shows where the limit was crossed.
+We time exact inference on a few probe incidents first and stop it once the
+average goes over TIME_LIMIT_S. The probe time still gets saved so the plot
+shows where it crossed the limit.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-# `common` must be imported first: it puts the repo root on sys.path.
+# import common first (sets up sys.path)
 from common import COLORS, DEFAULT_OUT, SEED, cli, setup_style, write_csv
 
 import matplotlib.pyplot as plt
@@ -30,14 +30,14 @@ N_PROBE = 3
 
 
 def _timed(fn, *args):
-    """Call fn(*args) and return (result, seconds)."""
+    """Returns (fn(*args), seconds taken)."""
     t0 = time.perf_counter()
     out = fn(*args)
     return out, time.perf_counter() - t0
 
 
 def run(out_dir: Path = DEFAULT_OUT, quick: bool = False) -> list[dict]:
-    """Time both methods for every graph size; write CSV and figure."""
+    """Time both methods at every graph size and save the CSV and figure."""
     n_incidents = 20 if quick else 100
     params = Params()
     rows: list[dict] = []
@@ -50,7 +50,7 @@ def run(out_dir: Path = DEFAULT_OUT, quick: bool = False) -> list[dict]:
             inc = simulate_incident(graph, params, np.random.default_rng(SEED + k))
             cases.append((graph, inc))
 
-        # Likelihood weighting: always runs.
+        # LW always runs
         times, hits = [], 0
         for k, (graph, inc) in enumerate(cases):
             lw, dt = _timed(likelihood_weighting, graph, params, inc.alarms, N_SAMPLES, np.random.default_rng([SEED, n, k]))
@@ -58,7 +58,7 @@ def run(out_dir: Path = DEFAULT_OUT, quick: bool = False) -> list[dict]:
             hits += top_k_hit(ranking_from_scores(lw.posterior), inc.root, 1)
         rows.append(_row(n, "likelihood weighting", times, hits, n_incidents, "ok"))
 
-        # Exact: probe first, stop if over the time limit.
+        # exact: check the first few, give up if too slow
         if not exact_alive:
             rows.append({"n": n, "method": "exact", "mean_time_s": float("nan"), "top1": float("nan"),
                          "top1_lo": float("nan"), "top1_hi": float("nan"), "n_incidents": 0, "status": "skipped"})
@@ -85,14 +85,14 @@ def run(out_dir: Path = DEFAULT_OUT, quick: bool = False) -> list[dict]:
 
 
 def _row(n: int, method: str, times: list[float], hits: int, n_incidents: int, status: str) -> dict:
-    """One CSV row: mean run time and top-1 accuracy (with 95% CI) for a method at size n."""
+    """CSV row with mean time and top-1 accuracy (+ CI)."""
     lo, hi = wilson_ci(hits, n_incidents)
     return {"n": n, "method": method, "mean_time_s": float(np.mean(times)), "top1": hits / n_incidents,
             "top1_lo": lo, "top1_hi": hi, "n_incidents": n_incidents, "status": status}
 
 
 def plot(rows: list[dict], path: Path, n_incidents: int) -> None:
-    """Run time on a log scale and top-1 accuracy, both vs graph size."""
+    """Run time (log scale) and top-1 accuracy vs graph size."""
     setup_style()
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11, 4.2))
     for m in ("exact", "likelihood weighting"):

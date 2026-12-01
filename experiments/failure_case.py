@@ -1,21 +1,18 @@
-"""Experiment 4: when likelihood weighting breaks down.
+"""Experiment 4: where likelihood weighting breaks down.
 
-Likelihood weighting proposes failures from the prior and ignores the alarms
-until it weights the samples. When the observed alarm pattern is unlikely
-under the prior (many alarms and a very low false-positive rate), almost all
-weight falls on a handful of samples, the effective sample size (ESS)
-collapses, and the estimate becomes noisy.
+LW samples failures from the prior without looking at the alarms. If the
+alarm pattern is unlikely under the prior (lots of alarms, very low noise),
+a few samples get almost all the weight and the ESS collapses.
 
-We simulate many incidents at N = 12, group them by the number of alarms,
-and compare a default noise setting with a low-noise one. LW uses a modest
-1,000 samples so the effect is visible.
+We group incidents (N = 12) by how many alarms they have and compare default
+vs low noise. LW only gets 1,000 samples here so the effect is easy to see.
 """
 
 from __future__ import annotations
 
 from pathlib import Path
 
-# `common` must be imported first: it puts the repo root on sys.path.
+# import common first (sets up sys.path)
 from common import DEFAULT_OUT, SEED, cli, setup_style, write_csv
 
 import matplotlib.pyplot as plt
@@ -35,17 +32,17 @@ SETTINGS = {
     "default noise (fp 0.05, fn 0.1)": Params(fp_rate=0.05, fn_rate=0.1),
     "low noise (fp 0.001, fn 0.01)": Params(fp_rate=0.001, fn_rate=0.01),
 }
-BUCKETS = [(0, 1), (2, 3), (4, 5), (6, 7), (8, N)]  # inclusive ranges of alarm counts
+BUCKETS = [(0, 1), (2, 3), (4, 5), (6, 7), (8, N)]  # alarm-count buckets (inclusive)
 SETTING_COLORS = ["#2a78d6", "#eb6834"]
 
 
 def bucket_label(lo: int, hi: int) -> str:
-    """Human-readable label for an alarm-count bucket."""
+    """Label like "2-3" or "8+"."""
     return f"{lo}+" if hi == N else f"{lo}-{hi}"
 
 
 def run(out_dir: Path = DEFAULT_OUT, quick: bool = False) -> list[dict]:
-    """Collect ESS, TV distance and accuracy per alarm bucket; write CSV, figure and text."""
+    """Get ESS, TV and accuracy per alarm bucket and save the CSV, figure and txt."""
     n_incidents = 300 if quick else 2000
     rows: list[dict] = []
     for name, params in SETTINGS.items():
@@ -56,7 +53,7 @@ def run(out_dir: Path = DEFAULT_OUT, quick: bool = False) -> list[dict]:
             inc = simulate_incident(graph, params, rng)
             post = exact_posterior(graph, params, inc.alarms)
             lw = likelihood_weighting(graph, params, inc.alarms, N_SAMPLES, rng)
-            # One record per incident: alarm count, ESS, TV distance, exact hit, LW hit.
+            # (alarm count, ESS, TV, exact correct, LW correct)
             records.append((
                 int(inc.alarms.sum()), lw.ess, total_variation(post, lw.posterior),
                 int(np.argmax(post) == inc.root), int(np.argmax(lw.posterior) == inc.root),
@@ -66,7 +63,6 @@ def run(out_dir: Path = DEFAULT_OUT, quick: bool = False) -> list[dict]:
             sel = rec[(rec[:, 0] >= lo) & (rec[:, 0] <= hi)]
             if len(sel) == 0:
                 continue
-            # Summarize every incident whose alarm count falls in this bucket.
             rows.append({
                 "setting": name, "alarms": bucket_label(lo, hi), "n_incidents": len(sel),
                 "median_ess": float(np.median(sel[:, 1])), "ess_fraction": float(np.median(sel[:, 1]) / N_SAMPLES),
@@ -84,7 +80,7 @@ def run(out_dir: Path = DEFAULT_OUT, quick: bool = False) -> list[dict]:
 
 
 def plot(rows: list[dict], path: Path, n_incidents: int) -> None:
-    """Median ESS, TV distance, and the accuracy gap, by number of alarms."""
+    """Median ESS, TV distance and accuracy gap vs number of alarms."""
     setup_style()
     fig, axes = plt.subplots(1, 3, figsize=(14, 4.2))
     for name, color in zip(SETTINGS, SETTING_COLORS):
@@ -112,7 +108,7 @@ def plot(rows: list[dict], path: Path, n_incidents: int) -> None:
 
 
 def write_explanation(rows: list[dict], path: Path, n_incidents: int) -> None:
-    """Short plain-text explanation with the measured numbers filled in."""
+    """Write failure_case.txt with the actual numbers filled in."""
     low = [r for r in rows if r["setting"].startswith("low")]
     few, many = low[0], low[-1]
     text = f"""Likelihood weighting failure case (simulated data, N = 12, {n_incidents} incidents per setting, {N_SAMPLES} samples)
